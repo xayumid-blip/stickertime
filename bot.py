@@ -26,6 +26,7 @@ Token olish: Telegram'da @BotFather ga yozing -> /newbot
 import io
 import os
 import re
+import uuid
 import logging
 
 from PIL import Image
@@ -100,9 +101,14 @@ def convert_to_sticker_bytes(raw_bytes: bytes) -> bytes:
 
 
 def sticker_set_name(user_id: int, bot_username: str) -> str:
-    """Telegram qoidasi: nom lotin harf/raqam bilan boshlanadi,
-    faqat harf/raqam/pastki chiziq, va aynan '_by_<bot_username>' bilan tugaydi."""
-    return f"u{user_id}_by_{bot_username}"
+    """Telegram qoidasi: nom lotin harf bilan boshlanadi,
+    faqat harf/raqam/pastki chiziq, va aynan '_by_<bot_username>' bilan tugaydi.
+
+    Har bir rasm uchun ALOHIDA (unique) to'plam nomi hosil qilinadi
+    (tasodifiy 6 xonali qism qo'shiladi), shunda har safar yangi link
+    yaratiladi va eski to'plamga hech narsa qo'shilmaydi."""
+    unique = uuid.uuid4().hex[:6]
+    return f"u{user_id}{unique}_by_{bot_username}"
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -179,30 +185,15 @@ async def handle_emoji(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
     try:
-        # Avval mavjud to'plamga qo'shishga urinamiz
-        try:
-            await bot.add_sticker_to_set(
-                user_id=user.id,
-                name=set_name,
-                sticker=input_sticker,
-            )
-            action = "qo'shildi"
-        except Exception as add_err:
-            # To'plam mavjud bo'lmasa -> yangi to'plam yaratamiz
-            # (Telegram xato matnini har xil holatda qaytarishi mumkin,
-            # shuning uchun kichik harflarga o'tkazib tekshiramiz)
-            err_text = str(add_err).lower()
-            if "invalid" in err_text or "not found" in err_text:
-                sticker_file.seek(0)
-                await bot.create_new_sticker_set(
-                    user_id=user.id,
-                    name=set_name,
-                    title=set_title,
-                    stickers=[input_sticker],
-                )
-                action = "yaratildi"
-            else:
-                raise
+        # Har bir rasm uchun har doim YANGI, alohida to'plam yaratamiz
+        # (set_name har safar unique bo'lgani uchun eskisiga qo'shilmaydi)
+        await bot.create_new_sticker_set(
+            user_id=user.id,
+            name=set_name,
+            title=set_title,
+            stickers=[input_sticker],
+        )
+        action = "yaratildi"
 
     except Exception as e:
         logger.exception("Sticker to'plamiga qo'shishda xatolik")
@@ -216,7 +207,7 @@ async def handle_emoji(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     pack_link = f"https://t.me/addstickers/{set_name}"
     await update.message.reply_text(
-        f"Bajarildi! Sticker to'plamingizga {action}.\n"
+        f"Bajarildi! Yangi sticker to'plami yaratildi.\n"
         f"To'plamni shu yerdan ochishingiz mumkin:\n{pack_link}"
     )
     context.user_data.pop("pending_sticker_bytes", None)
