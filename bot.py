@@ -189,7 +189,10 @@ async def handle_emoji(update: Update, context: ContextTypes.DEFAULT_TYPE):
             action = "qo'shildi"
         except Exception as add_err:
             # To'plam mavjud bo'lmasa -> yangi to'plam yaratamiz
-            if "STICKERSET_INVALID" in str(add_err) or "not found" in str(add_err).lower():
+            # (Telegram xato matnini har xil holatda qaytarishi mumkin,
+            # shuning uchun kichik harflarga o'tkazib tekshiramiz)
+            err_text = str(add_err).lower()
+            if "invalid" in err_text or "not found" in err_text:
                 sticker_file.seek(0)
                 await bot.create_new_sticker_set(
                     user_id=user.id,
